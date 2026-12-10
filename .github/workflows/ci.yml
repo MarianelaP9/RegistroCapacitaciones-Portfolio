@@ -31,6 +31,12 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Pruebas de aplicación y utilidades
         run: flutter test
+      - name: Capturas de comparación de widgets
+        uses: actions/upload-artifact@v4
+        with:
+          name: registro-capacitaciones-comparacion-widget
+          path: .local/visual/*.png
+          retention-days: 7
       - name: APK local de demostración
         run: flutter build apk --debug --dart-define=DEMO_HOST=10.0.2.2
       - name: Compilación web de la plataforma existente
@@ -90,5 +96,62 @@ jobs:
       - name: Autenticación, roles, fichas, capacitaciones, archivos y correo
         run: npm --prefix tools/local test
       - name: Detener únicamente los contenedores de este job
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+
+  android_ui:
+    name: Ejecución Android real
+    needs: flutter
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/local/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: registro-capacitaciones-apk
+          path: .local/artifacts/registro-capacitaciones-apk
+      - name: Preparar servicios propios de la demo
+        run: |
+          npm install -g firebase-tools@15.18.0
+          npm --prefix tools/local ci
+          python scripts/start_local.py
+          npm --prefix tools/local run seed
+      - name: Habilitar KVM en este runner efímero
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Probar el APK y sus pantallas originales
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 2048M
+          disable-animations: true
+          script: python tools/local/android_ui.py
+      - name: Capturas Android reales y resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registro-capacitaciones-android-capturas
+          path: |
+            .local/android-ui/*.png
+            .local/android-ui/resultados.json
+          retention-days: 7
+      - name: Detener solo contenedores de esta ejecución
         if: always()
         run: docker compose down --volumes --remove-orphans

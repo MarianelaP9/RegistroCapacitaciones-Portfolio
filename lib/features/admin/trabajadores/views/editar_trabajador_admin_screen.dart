@@ -191,7 +191,7 @@ class _EditarTrabajadorAdminScreenState
 
     try {
       final url = Uri.parse(DemoRuntime.emailEndpoint);
-      final response = await DemoRuntime.post(
+      await DemoRuntime.post(
         url,
         headers: {
           'Content-Type': 'application/json',
