@@ -12,14 +12,20 @@ Future<void> fonts() async {
   for(var i=0;i<10;i++){
     final directory=Directory('${root.path}/bin/cache/artifacts/material_fonts');
     if(directory.existsSync()){
+      final available={for(final file in directory.listSync().whereType<File>()) file.uri.pathSegments.last.toLowerCase():file};
+      File font(String name){
+        final result=available[name.toLowerCase()];
+        if(result==null)throw StateError('Required Flutter test font missing: $name; available: ${available.keys.join(",")}');
+        return result;
+      }
       final loader=FontLoader('Roboto');
       for(final name in ['roboto-regular.ttf','roboto-medium.ttf','roboto-bold.ttf']){
-        final bytes=File('${directory.path}/$name').readAsBytesSync();
+        final bytes=font(name).readAsBytesSync();
         loader.addFont(Future.value(ByteData.sublistView(bytes)));
       }
       await loader.load();
       final icons=FontLoader('MaterialIcons');
-      icons.addFont(Future.value(ByteData.sublistView(File('${directory.path}/materialicons-regular.otf').readAsBytesSync())));
+      icons.addFont(Future.value(ByteData.sublistView(font('materialicons-regular.otf').readAsBytesSync())));
       await icons.load();return;
     }
     root=root.parent;
