@@ -1,0 +1,169 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RegistroCapacitaciones independent local adapter",
+    "version": "1.0.0",
+    "description": "Local-only compatibility transport for existing Firebase, Supabase and EmailJS consumers. No cloud endpoint or production credential accepted."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:54292"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "firebaseBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Local adapter and emulator availability",
+        "responses": {
+          "200": {
+            "description": "Ready"
+          },
+          "503": {
+            "description": "Local dependency unavailable"
+          }
+        }
+      }
+    },
+    "/session/login": {
+      "post": {
+        "summary": "Validate local Firebase credentials, active account and five-attempt admin lock; return emulator-only custom token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "customToken and role"
+          },
+          "401": {
+            "description": "Invalid credentials"
+          },
+          "403": {
+            "description": "Inactive or unassigned profile"
+          },
+          "423": {
+            "description": "Admin blocked for ten minutes"
+          },
+          "429": {
+            "description": "Rate limit"
+          }
+        }
+      }
+    },
+    "/admin/accounts": {
+      "post": {
+        "summary": "Admin-only local Firebase account provisioning without changing current session",
+        "security": [
+          {
+            "firebaseBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "localId"
+          },
+          "401": {
+            "description": "No valid emulator session"
+          },
+          "403": {
+            "description": "Not active admin"
+          },
+          "409": {
+            "description": "EMAIL_EXISTS"
+          }
+        }
+      }
+    },
+    "/mail/send": {
+      "post": {
+        "summary": "Capture existing EmailJS template payload in local Mailpit only; .test recipients exclusively",
+        "security": [
+          {
+            "firebaseBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Captured locally"
+          },
+          "400": {
+            "description": "Invalid .test recipient"
+          },
+          "401": {
+            "description": "No session"
+          }
+        }
+      }
+    },
+    "/storage/v1/{path}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Forward signed local download; no upstream outside local Storage",
+        "responses": {
+          "200": {
+            "description": "Local file"
+          },
+          "403": {
+            "description": "Invalid signature or permissions"
+          }
+        }
+      },
+      "post": {
+        "summary": "Verify Firebase emulator token, apply trusted profile role, forward to real local Supabase Storage with generated JWT",
+        "security": [
+          {
+            "firebaseBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Original Storage API response"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Role denied"
+          }
+        }
+      }
+    }
+  }
+}

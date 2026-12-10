@@ -1,0 +1,10 @@
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS informes_lectura ON storage.objects;
+DROP POLICY IF EXISTS informes_psicologo ON storage.objects;
+DROP POLICY IF EXISTS informes_eliminar ON storage.objects;
+CREATE POLICY informes_lectura ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'informes_psicologicos' AND auth.jwt()->>'app_role' IN ('admin','rrhh','psicologo'));
+CREATE POLICY informes_psicologo ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'informes_psicologicos' AND auth.jwt()->>'app_role' IN ('admin','psicologo'));
+CREATE POLICY informes_eliminar ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'informes_psicologicos' AND auth.jwt()->>'app_role' IN ('admin','psicologo'));
+GRANT SELECT,INSERT,DELETE ON storage.objects TO authenticated;
+GRANT USAGE ON SCHEMA storage,auth TO authenticated;
+GRANT SELECT ON storage.buckets TO authenticated;

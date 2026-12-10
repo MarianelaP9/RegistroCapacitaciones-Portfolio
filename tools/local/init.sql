@@ -1,0 +1,18 @@
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+CREATE ROLE supabase_storage_admin NOLOGIN BYPASSRLS;
+GRANT anon, authenticated, service_role, supabase_storage_admin TO postgres;
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE SCHEMA IF NOT EXISTS storage;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT COALESCE(NULLIF(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
+CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT auth.jwt()->>'role' $$;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT CASE WHEN (auth.jwt()->>'sub') ~ '^[0-9a-fA-F-]{36}$' THEN (auth.jwt()->>'sub')::uuid ELSE NULL END $$;
+GRANT USAGE ON SCHEMA public, auth, storage TO anon, authenticated, service_role, supabase_storage_admin;
+GRANT ALL ON SCHEMA storage TO supabase_storage_admin;
+CREATE TABLE public.alertas_seguridad (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), correo_afectado text NOT NULL, tipo_evento text NOT NULL, detalles text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE public.alertas_seguridad ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON public.alertas_seguridad TO service_role;
+GRANT SELECT ON public.alertas_seguridad TO authenticated;
+CREATE POLICY alertas_admin ON public.alertas_seguridad FOR SELECT TO authenticated USING (auth.jwt()->>'app_role' = 'admin');

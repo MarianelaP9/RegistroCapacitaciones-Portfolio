@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function active() { return signed() && profile().activo == true; }
+    function role() { return profile().rol; }
+    function staff() { return active() && role() in ['admin','rrhh','psicologo']; }
+    function admin() { return active() && role() == 'admin'; }
+    function rrhh() { return active() && role() in ['admin','rrhh']; }
+    match /salud/{id} { allow read: if true; allow write: if false; }
+    match /usuarios/{uid} {
+      allow read: if staff();
+      allow create,delete: if admin();
+      allow update: if admin() || (active() && uid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['telefono','correoPersonal','dispositivo_activo']));
+    }
+    match /trabajadores/{uid} {
+      allow read: if staff();
+      allow create,delete: if admin();
+      allow update: if admin() || (active() && uid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['telefono','correoPersonal','dispositivo_activo']));
+    }
+    match /empleados/{uid} {
+      allow read: if staff();
+      allow create,delete: if rrhh();
+      allow update: if rrhh() || (active() && role() == 'psicologo' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado','derivado','fichaPsicologica','informes','urlPdf','url_pdf','fechaUltimaEdicion','motivo','fechaDerivacion','derivacionFecha']));
+    }
+    match /capacitaciones/{id} { allow read: if staff(); allow write: if rrhh(); }
+    match /auditoria/{id} {
+      allow read: if admin();
+      allow create: if staff() && request.resource.data.quien == request.auth.token.email && request.resource.data.fecha == request.time;
+      allow update,delete: if false;
+    }
+    match /{document=**} { allow read,write: if false; }
+  }
+}
