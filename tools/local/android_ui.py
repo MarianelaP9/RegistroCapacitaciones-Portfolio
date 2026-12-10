@@ -46,13 +46,20 @@ def input_field(password,value):
     for _ in range(7):
         nodes=tree();matches=[n for n in nodes if 'EditText' in n.get('class','') and (n.get('password')=='true')==password and bounds(n)]
         if matches:
-            run('shell','input','tap',*bounds(matches[0]));run('shell','input','text',value);run('shell','input','keyevent','4');time.sleep(.4);return
+            run('shell','input','tap',*bounds(matches[0]));run('shell','input','text',value)
+            keyboard=run('shell','dumpsys','input_method').decode('utf-8','replace')
+            if re.search(r'(?:mInputShown|mIsInputViewShown|isInputViewShown)=true',keyboard):run('shell','input','keyevent','4')
+            time.sleep(.4);return
         swipe()
     raise AssertionError('Expected original password field' if password else 'Expected original email field')
 def fresh():
     run('shell','am','force-stop',package);run('shell','pm','clear',package)
     run('shell','monkey','-p',package,'-c','android.intent.category.LAUNCHER','1');time.sleep(4)
 def credentials(role):
+    data=json.dumps({'email':role+'@empresa.example.test','password':values['DEMO_'+role.upper()+'_PASSWORD']}).encode()
+    request=urllib.request.Request('http://127.0.0.1:'+values['GATEWAY_PORT']+'/session/login',data=data,headers={'Content-Type':'application/json'})
+    with urllib.request.urlopen(request,timeout=15) as response:assert response.status==200
+    check('Local fixture credentials verified for '+role)
     input_field(False,role+'@empresa.example.test');input_field(True,values['DEMO_'+role.upper()+'_PASSWORD'])
 def check(name):steps.append({'step':name,'passed':True});print('PASS:',name,flush=True)
 def start_adapter():
@@ -93,6 +100,12 @@ try:
         tap('Iniciar Sesión',scroll=True);find_text('Inicio',timeout=50);screen('android-recuperacion');check('Actual Android login recovers after service restart')
     (out/'resultados.json').write_text(json.dumps({'platform':'Android emulator, actual APK','mocked_backend':False,'steps':steps,'all_passed':True},ensure_ascii=False,indent=2))
 except Exception as e:
+    try:
+        raw=run('logcat','-d','-v','brief').decode('utf-8','replace')
+        diagnostics=re.findall(r'DEMO_AUTH_STAGE [A-Za-z_0-9 /-]+',raw)
+        (out/'diagnostico-codigos.json').write_text(json.dumps(diagnostics,indent=2))
+        for code in diagnostics:print(code,flush=True)
+    except Exception:pass
     try:screen('android-fallo')
     except Exception:pass
     (out/'resultados.json').write_text(json.dumps({'platform':'Android emulator, actual APK','steps':steps,'all_passed':False,'failure':str(e)},ensure_ascii=False,indent=2))

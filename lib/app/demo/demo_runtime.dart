@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -64,6 +65,8 @@ class DemoRuntime {
     } catch (_) {
       throw FirebaseAuthException(code: 'network-request-failed');
     }
+    if (kDebugMode)
+      debugPrint('DEMO_AUTH_STAGE gateway_http ${response.statusCode}');
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
       final code =
@@ -79,11 +82,20 @@ class DemoRuntime {
             : 'invalid-credential',
       );
     }
-    final credential = await FirebaseAuth.instance.signInWithCustomToken(
-      data['customToken'] as String,
-    );
+    UserCredential credential;
+    try {
+      credential = await FirebaseAuth.instance.signInWithCustomToken(
+        data['customToken'] as String,
+      );
+      if (kDebugMode) debugPrint('DEMO_AUTH_STAGE firebase_sdk ok');
+    } on FirebaseAuthException catch (error) {
+      if (kDebugMode) debugPrint('DEMO_AUTH_STAGE firebase_sdk ${error.code}');
+      rethrow;
+    }
     final random = Random.secure();
-    final token = base64UrlEncode(List<int>.generate(32, (_) => random.nextInt(256)));
+    final token = base64UrlEncode(
+      List<int>.generate(32, (_) => random.nextInt(256)),
+    );
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString('token_sesion_local', token);
     // Profile permissions and lockout are verified by the local adapter before authentication.

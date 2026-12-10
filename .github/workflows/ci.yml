@@ -2,8 +2,10 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/capturas/**"]
   pull_request:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/capturas/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,7 +38,14 @@ jobs:
         with:
           name: registro-capacitaciones-comparacion-widget
           path: .local/visual/*.png
-          retention-days: 7
+          retention-days: 1
+      - name: Caché de Gradle en este repositorio
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-registro-gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
       - name: APK local de demostración
         run: flutter build apk --debug --dart-define=DEMO_HOST=10.0.2.2
       - name: Compilación web de la plataforma existente
@@ -45,12 +54,12 @@ jobs:
         with:
           name: registro-capacitaciones-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
-          retention-days: 7
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         with:
           name: registro-capacitaciones-web
           path: build/web/
-          retention-days: 7
+          retention-days: 1
   local:
     name: Emuladores, permisos y privacidad
     runs-on: ubuntu-latest
@@ -124,6 +133,7 @@ jobs:
           path: .local/artifacts/registro-capacitaciones-apk
       - name: Preparar servicios propios de la demo
         run: |
+          python scripts/init_env.py --adb-safe-passwords
           npm install -g firebase-tools@15.18.0
           npm --prefix tools/local ci
           python scripts/start_local.py
@@ -151,7 +161,8 @@ jobs:
           path: |
             .local/android-ui/*.png
             .local/android-ui/resultados.json
-          retention-days: 7
+            .local/android-ui/diagnostico-codigos.json
+          retention-days: 1
       - name: Detener solo contenedores de esta ejecución
         if: always()
         run: docker compose down --volumes --remove-orphans
