@@ -16,7 +16,7 @@ La edición de portafolio ejecuta **servicios independientes con datos ficticios
 
 ## Arquitectura
 
-La aplicación mantiene Flutter/Dart, Provider, Firebase Authentication, Cloud Firestore, Supabase y sus componentes PDF. Las dependencias originales declaraban rangos y no incluían lockfile; esta edición fija su resolución en `pubspec.lock`. Se verificó inicialmente con Flutter 3.44.2 y Dart 3.12.2.
+La aplicación mantiene Flutter/Dart, Provider, Firebase Authentication, Cloud Firestore, Supabase y sus componentes PDF. Las dependencias originales declaraban rangos y no incluían lockfile; esta edición fija su resolución en `pubspec.lock`. Se verificó con Flutter 3.44.2 y Dart 3.12.2.
 
 ```mermaid
 flowchart LR
@@ -29,6 +29,20 @@ flowchart LR
 ```
 
 El adaptador conserva el uso real de Firebase y Supabase: verifica la sesión y el rol antes de permitir documentos o administración, y captura las notificaciones de EmailJS en Mailpit. Evita consultar perfiles personales antes de autenticarse. Solo admite el proyecto `demo-registro-portfolio` y hosts de loopback o el alias Android `10.0.2.2`. No es un backend simulado ni usa servicios cloud. [Contrato local](docs/local-api.openapi.json).
+
+## Capturas reales
+
+Ejecución web contra Firebase Emulator y Supabase locales, con personas y casos ficticios:
+
+![Fichas de empleados de demostración](docs/capturas/web-rrhh-empleados.png)
+![Capacitaciones de demostración](docs/capturas/web-rrhh-capacitaciones.png)
+![Derivaciones ficticias](docs/capturas/web-psicologo-derivaciones.png)
+
+[Administrador](docs/capturas/web-admin-inicio.png) · [Acceso original conservado, render de widget](docs/capturas/widget-acceso-390.png). La comparación de acceso a 390 y 1440 píxeles conserva todos los píxeles salvo el sufijo del correo de ejemplo; no se ejecutó el backend del equipo para producir la referencia.
+
+Ejecución del APK en Android, con la interfaz original y datos ficticios:
+
+<img src="docs/capturas/android-rrhh-empleados.png" alt="Empleados en Android" width="280"> <img src="docs/capturas/android-psicologo-derivaciones.png" alt="Derivaciones en Android" width="280">
 
 ## Instalar y ejecutar
 
@@ -46,7 +60,7 @@ npm --prefix tools/local run seed
 
 En Linux use `python3` si el comando `python` no está disponible y configure `JAVA_HOME` a su JDK 21. En Windows, el iniciador aprovecha el JDK 21 de Android Studio cuando está instalado, sin cambiar Java global.
 
-Para un emulador Android:
+Para un emulador Android estándar (el APK entregado también utiliza `10.0.2.2`):
 
 ```sh
 flutter run -d <ID_DEL_EMULADOR> --dart-define=DEMO_HOST=10.0.2.2
@@ -89,7 +103,7 @@ El proyecto de referencia tenía una prueba de contador que no pertenecía a la 
 
 Se excluyen `.env`, tokens originales, configuraciones privadas, documentos internos, APK antiguos, cachés, logs y datos de emuladores. Los identificadores públicos Firebase y la clave anon de Supabase se distinguen de secretos; también se reemplazan porque esta copia no debe conectar a sus proyectos originales. El token EmailJS encontrado en el código se retiró de esta distribución; no se alteró ni revocó en el servicio del equipo. Los logs con RUT, nombres o respuestas del proveedor se retiraron.
 
-[GitHub Actions](https://github.com/MarianelaP9/RegistroCapacitaciones-Portfolio/actions) comprueba análisis, pruebas, compilación Android/web, permisos y ausencia de secretos, sin despliegues. Las capturas reales y el resultado final se incorporan al cerrar las verificaciones.
+[GitHub Actions](https://github.com/MarianelaP9/RegistroCapacitaciones-Portfolio/actions) comprueba análisis, pruebas, compilación Android/web, permisos y ausencia de secretos, sin despliegues. Se aprobaron 15 pruebas Flutter, 14 pruebas HTTP de integración y 11 recorridos web por rol. La ejecución del APK superó 18 comprobaciones Android, incluido acceso por roles, desconexión y recuperación. El detalle y las limitaciones por plataforma están en [VERIFICACION](docs/VERIFICACION.md).
 
 ## Trabajo colaborativo
 
