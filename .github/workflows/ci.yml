@@ -7,11 +7,18 @@ on:
     branches: [main]
     paths-ignore: ["**/*.md", "docs/capturas/**"]
   workflow_dispatch:
+    inputs:
+      apk_run_id:
+        description: 'Optional: verify an unchanged APK from a previous successful build run'
+        required: false
+        type: string
 permissions:
   contents: read
+  actions: read
 jobs:
   flutter:
     name: Flutter, análisis, pruebas y compilación
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.apk_run_id == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -62,6 +69,7 @@ jobs:
           retention-days: 1
   local:
     name: Emuladores, permisos y privacidad
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.apk_run_id == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -111,6 +119,7 @@ jobs:
   android_ui:
     name: Ejecución Android real
     needs: flutter
+    if: ${{ !cancelled() && (needs.flutter.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.apk_run_id != '')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -130,6 +139,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: registro-capacitaciones-apk
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.apk_run_id || github.run_id }}
           path: .local/artifacts/registro-capacitaciones-apk
       - name: Preparar servicios propios de la demo
         run: |

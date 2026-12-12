@@ -43,23 +43,26 @@ def find_text(text,scroll=False,timeout=35):
 def tap(text,scroll=False):
     n=find_text(text,scroll=scroll);run('shell','input','tap',*bounds(n));time.sleep(.6)
 def input_field(password,value):
-    for _ in range(7):
-        nodes=tree();matches=[n for n in nodes if 'EditText' in n.get('class','') and (n.get('password')=='true')==password and bounds(n)]
-        if matches:
-            run('shell','input','tap',*bounds(matches[0]));time.sleep(1.2)
-            # Android can drop the first key while Flutter acquires focus. Type only after focus settles.
-            run('shell','input','keyevent','KEYCODE_MOVE_END')
-            for character in value:
-                run('shell','input','text',character);time.sleep(.04)
-            time.sleep(.6)
-            if not password:
-                entered=[n.get('text','') for n in tree() if 'EditText' in n.get('class','') and n.get('password')!='true']
-                assert value in entered,'Android email entry did not match the fixture (value not logged)'
-            keyboard=run('shell','dumpsys','input_method').decode('utf-8','replace')
-            if re.search(r'(?:mInputShown|mIsInputViewShown|isInputViewShown)=true',keyboard):run('shell','input','keyevent','4')
-            time.sleep(.4);return
-        swipe()
-    raise AssertionError('Expected original password field' if password else 'Expected original email field')
+    raw=run('shell','wm','size').decode();width,height=map(int,re.findall(r'(\d+)x(\d+)',raw)[-1])
+    for _ in range(9):
+        nodes=tree();matches=[n for n in nodes if 'EditText' in n.get('class','') and (n.get('password')=='true')==password and bounds(n) and 100<bounds(n)[1]<height-200]
+        if not matches:swipe();continue
+        run('shell','input','tap',*bounds(matches[0]));time.sleep(1)
+        focused=[n for n in tree() if 'EditText' in n.get('class','') and (n.get('password')=='true')==password and n.get('focused')=='true']
+        if not focused:swipe();continue
+        # Wait for Flutter's editing connection; never type into an off-screen/unfocused node.
+        time.sleep(.6)
+        for character in value:
+            run('shell','input','text',character);time.sleep(.04)
+        time.sleep(.6)
+        if not password:
+            entered=[n.get('text','') for n in tree() if 'EditText' in n.get('class','') and n.get('password')!='true']
+            assert value in entered,'Android email entry did not match the fixture (value not logged)'
+        keyboard=run('shell','dumpsys','input_method').decode('utf-8','replace')
+        if re.search(r'(?:mInputShown|mIsInputViewShown|isInputViewShown)=true',keyboard):run('shell','input','keyevent','4')
+        time.sleep(.4);return
+    raise AssertionError('Expected focused original password field' if password else 'Expected focused original email field')
+
 def fresh():
     run('shell','am','force-stop',package);run('shell','pm','clear',package)
     run('shell','monkey','-p',package,'-c','android.intent.category.LAUNCHER','1');time.sleep(4)
