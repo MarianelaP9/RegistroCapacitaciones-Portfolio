@@ -46,7 +46,15 @@ def input_field(password,value):
     for _ in range(7):
         nodes=tree();matches=[n for n in nodes if 'EditText' in n.get('class','') and (n.get('password')=='true')==password and bounds(n)]
         if matches:
-            run('shell','input','tap',*bounds(matches[0]));run('shell','input','text',value)
+            run('shell','input','tap',*bounds(matches[0]));time.sleep(1.2)
+            # Android can drop the first key while Flutter acquires focus. Type only after focus settles.
+            run('shell','input','keyevent','KEYCODE_MOVE_END')
+            for character in value:
+                run('shell','input','text',character);time.sleep(.04)
+            time.sleep(.6)
+            if not password:
+                entered=[n.get('text','') for n in tree() if 'EditText' in n.get('class','') and n.get('password')!='true']
+                assert value in entered,'Android email entry did not match the fixture (value not logged)'
             keyboard=run('shell','dumpsys','input_method').decode('utf-8','replace')
             if re.search(r'(?:mInputShown|mIsInputViewShown|isInputViewShown)=true',keyboard):run('shell','input','keyevent','4')
             time.sleep(.4);return
